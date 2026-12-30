@@ -26,7 +26,7 @@ button{font:18px Creepster,Georgia,serif;letter-spacing:1px;background:#8b0f1f;c
 <canvas id="c"></canvas>
 <div id="panel">
  <h1 id="titulo">La caseta del terror</h1>
- <p id="texto">Supera el cementerio, Egipto y el parque nocturno y derrota a la Muerte. También puedes reventar en el aire lo que te lanzan.<br><br><small>Zombi 20 · Fantasma 30 · Vampiro 50 (2 tiros) · Hombre lobo 70 (2 tiros)<br>Recarga automática al vaciar el cargador.</small></p>
+ <p id="texto">Supera el cementerio, Egipto y el parque nocturno y derrota a la Muerte. También puedes reventar en el aire lo que te lanzan.<br><br><small>Zombi 20 · Fantasma 30 · Vampiro 50 (2 tiros) · Hombre lobo 70 (2 tiros)<br>Recarga automática al vaciar el cargador.<br>Mantén pulsado para agacharte y esquivar los ataques.</small></p>
  <div id="opciones">
   <div class="fila" id="selNivel"></div>
   <div class="fila" id="selDif"></div>
@@ -109,6 +109,8 @@ const cv = document.getElementById("c"), g = cv.getContext("2d"), $ = id => docu
 let W, H, U, t = 0, jugando = false, puntos = 0, vidas = VIDAS, balas = CARTUCHOS, recarga = 0, retroceso = 0,
     fogonazo = 0, dano = 0, espera = 1, jugado = 0, objetos = [], textos = [], record = 0, audio;
 let sitios = [], S = 1, ox = 0, oy = 0;   // escala y desplazamiento de la ilustración
+let agachado = false;                     // pulsación mantenida: agachado y esquivando
+const pulsando = new Set();               // punteros que siguen pulsados
 function crearSitios(n){
   sitios = (ZONAS[n] || []).map(([alto, lado, poli]) => {
     const xs = poli.map(p => p[0]), ys = poli.map(p => p[1]);
@@ -286,7 +288,7 @@ function escenario(){
 let apunta = .5;   // puntería suavizada para que el giro no dé saltos
 function escopeta(){
   apunta += (raton.x/W - apunta)*.22;
-  if(recarga > 0) return;   // escopeta escondida mientras recarga
+  if(recarga > 0 || (agachado && retroceso < .4)) return;   // escopeta escondida al recargar o agacharse
   const n = CORTES_VISTA.filter(c => apunta > c).length, v = VISTAS[n];
   if(!v.img.complete || !v.img.width) return;
   const e = W > H ? H*.32/350 : Math.min(H*.4/350, W*.7/560);
@@ -327,8 +329,9 @@ function hud(){
     g.fillStyle = "#ffd23f"; g.fillRect(12+i*17,H-20,12,9); }
   g.globalAlpha = 1;
   if(recarga > 0) txt("Recargando…", W/2, H*.84, "center");
+  if(jugando && agachado) txt("AGACHADO · esquivando", W/2, H*.93, "center", px*.8, COLOR.verde);
   textos.forEach(m => { const e = 1 + Math.max(0, m.vida-.8)*1.5;
-    g.globalAlpha = Math.min(1,m.vida*2); txt(m.s, m.x, m.y, "center", 70*U*e, COLOR.verde); g.globalAlpha = 1; });
+    g.globalAlpha = Math.min(1,m.vida*2); txt(m.s, m.x, m.y, "center", (m.tam || 70*U)*e, COLOR.verde); g.globalAlpha = 1; });
   g.strokeStyle = COLOR.verde; g.lineWidth = 2; g.beginPath(); g.arc(raton.x,raton.y,18,0,7);
   [[1,0],[-1,0],[0,1],[0,-1]].forEach(([x,y]) => { g.moveTo(raton.x+x*8,raton.y+y*8); g.lineTo(raton.x+x*28,raton.y+y*28); });
   g.stroke();
@@ -533,7 +536,15 @@ function actualizar(dt){
   });
   objetos.forEach(o => o.p += dt*prisa/(o.tipo === "murcielago" ? VUELO*1.3 : VUELO));
   objetos.filter(o => o.tipo !== "murcielago").forEach(o => { const q = posObjeto(o); estallido(q.x, q.y, o.tipo === "calabaza" ? FX.chispa : FX.ecto, 1, 30, 6, -60); });
-  objetos.filter(o => o.p >= 1).forEach(o => { vidas -= o.tipo === "murcielago" ? DANO_MURCIELAGO : 1; dano = 1; romper(); ruido(.6, 900, .9); sonido(120,30,.5,"square",.3); });
+  const esquiva = {n:0, x:0};
+  objetos.filter(o => o.p >= 1).forEach(o => {
+    if(agachado){ esquiva.n++; esquiva.x += posObjeto(o).x; return; }   // agachado: el ataque pasa por encima
+    vidas -= o.tipo === "murcielago" ? DANO_MURCIELAGO : 1; dano = 1; romper(); ruido(.6, 900, .9); sonido(120,30,.5,"square",.3);
+  });
+  if(esquiva.n){
+    textos.push({s:esquiva.n > 1 ? "¡Esquivados ×"+esquiva.n+"!" : "¡Esquivado!", x:Math.max(90*U, Math.min(W-90*U, esquiva.x/esquiva.n)), y:H*.6, vida:.9, tam:44*U});
+    sonido(520,180,.22,"sine",.12);
+  }
   objetos = objetos.filter(o => o.p < 1);
   if(recarga > 0){ recarga -= dt; if(recarga <= 0) balas = CARTUCHOS; }
   else if(!balas) recargar();
@@ -542,10 +553,10 @@ function actualizar(dt){
 function empezar(){
   audio = audio || new (window.AudioContext || window.webkitAudioContext)();
   puntos = plan.puntos; vidas = plan.vidas; cambiarNivel(plan.nivel); balas = CARTUCHOS; recarga = 0; jugado = 0; espera = .8; objetos = []; textos = [];
-  sitios.forEach(s => s.m = null); parts = []; grietas = []; jugando = true; $("panel").style.display = "none";
+  sitios.forEach(s => s.m = null); parts = []; grietas = []; pulsando.clear(); agachado = false; jugando = true; $("panel").style.display = "none";
 }
 function terminar(victoria){
-  jugando = false; if(!victoria) vidas = 0; objetos = [];
+  jugando = false; if(!victoria) vidas = 0; objetos = []; pulsando.clear(); agachado = false;
   const nuevo = puntos > record;
   if(nuevo){ record = puntos; try { localStorage.setItem(claveRecord(), record); } catch(e) {} }
   const resumen = "Puntos: " + puntos + (nuevo ? ". ¡Nuevo récord!" : ".");
@@ -558,7 +569,16 @@ function terminar(victoria){
 // ===== CONTROLES =====
 const apuntar = e => { const r = cv.getBoundingClientRect(); raton.x = e.clientX-r.left; raton.y = e.clientY-r.top; };
 cv.addEventListener("pointermove", apuntar);
-cv.addEventListener("pointerdown", e => { apuntar(e); if(e.button !== 2) disparar(); });
+cv.addEventListener("pointerdown", e => {
+  apuntar(e); if(e.button === 2) return;
+  const primera = pulsando.size === 0;
+  pulsando.add(e.pointerId); try { cv.setPointerCapture(e.pointerId); } catch(_) {}
+  if(primera && jugando){ agachado = true; disparar(); }   // el disparo sale al pulsar; si se mantiene, se agacha
+});
+const soltar = e => { pulsando.delete(e.pointerId); if(!pulsando.size) agachado = false; };
+addEventListener("pointerup", soltar); addEventListener("pointercancel", soltar);
+cv.addEventListener("lostpointercapture", soltar);
+addEventListener("blur", () => { pulsando.clear(); agachado = false; });
 cv.addEventListener("contextmenu", e => e.preventDefault());
 $("jugar").onclick = empezar;
 // ===== PANTALLA COMPLETA =====
