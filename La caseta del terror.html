@@ -14,28 +14,22 @@ canvas{display:block;width:100%;height:100%;cursor:none}
  background:#140d22;color:#d9f7d0;border:4px solid #8b0f1f;border-radius:14px;font:16px/1.4 Georgia,serif}
 h1{font:36px Creepster,Georgia,serif;margin:0 0 8px;color:#8dff6a}
 button{font:18px Creepster,Georgia,serif;letter-spacing:1px;background:#8b0f1f;color:#fff;border:2px solid #8dff6a;border-radius:8px;padding:9px 18px;cursor:pointer}
-.esq{position:fixed;left:12px}
-#recargar{bottom:calc(58px + env(safe-area-inset-bottom,0px))}
-#auto{display:block;margin:0 auto 12px;font-size:16px;background:#2b1b45}
-#auto[hidden]{display:none}
 #panel{max-height:94vh;overflow:hidden}
 .fila{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px}
 .fila button{font-size:15px;padding:5px 10px;background:#2b1b45;border-color:#5a4a78}
 .fila button.sel{background:#8b0f1f;border-color:#8dff6a}
 @media (max-height:520px){#panel small{display:none}.fila{margin-bottom:5px}}
-@media (max-height:520px){#panel{width:min(90vw,560px);padding:10px;font-size:13px}h1{font-size:26px;margin:0}#panel p{margin:6px 0}#auto{margin-bottom:6px}}
+@media (max-height:520px){#panel{width:min(90vw,560px);padding:10px;font-size:13px}h1{font-size:26px;margin:0}#panel p{margin:6px 0}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<button id="recargar" class="esq">Recargar</button>
 <div id="panel">
  <h1 id="titulo">La caseta del terror</h1>
- <p id="texto">Supera el cementerio, Egipto y el parque nocturno y derrota a la Muerte. También puedes reventar en el aire lo que te lanzan.<br><br><small>Zombi 20 · Fantasma 30 · Vampiro 50 (2 tiros) · Hombre lobo 70 (2 tiros)<br>Recarga con R, clic derecho o el botón.</small></p>
+ <p id="texto">Supera el cementerio, Egipto y el parque nocturno y derrota a la Muerte. También puedes reventar en el aire lo que te lanzan.<br><br><small>Zombi 20 · Fantasma 30 · Vampiro 50 (2 tiros) · Hombre lobo 70 (2 tiros)<br>Recarga automática al vaciar el cargador.</small></p>
  <div id="opciones">
   <div class="fila" id="selNivel"></div>
   <div class="fila" id="selDif"></div>
-  <button id="auto"></button>
  </div>
  <button id="jugar">Jugar</button>
  <button id="otra" style="margin-top:10px;background:#2b1b45" hidden>Volver al menú</button>
@@ -107,13 +101,13 @@ const DIFICULTAD = {
 const CLAVE_DIF = "terrorDificultad";
 let VIDAS = 5;
 const CARTUCHOS = 6, TIEMPO_RECARGA = 0.5, VUELO = 2.2, TAM_MONSTRUO = 1.25;
-const CLAVE_RECORD = "terrorRecord", CLAVE_AUTO = "terrorAuto";
+const CLAVE_RECORD = "terrorRecord";
 const FX = {estrellas:90, murcielagos:6, rayoMin:6, rayoMax:14, brillo:"rgba(141,255,106,.6)", sangre:"#d1001f",
   ecto:"#8dff6a", chispa:"#ffd23f", polvo:"#8a8f9c", cartucho:"#c8202f", verja:"#0c0914", hierba:"#2f4a33", musgo:"#4f7a3c"};
 
 const cv = document.getElementById("c"), g = cv.getContext("2d"), $ = id => document.getElementById(id);
 let W, H, U, t = 0, jugando = false, puntos = 0, vidas = VIDAS, balas = CARTUCHOS, recarga = 0, retroceso = 0,
-    fogonazo = 0, dano = 0, espera = 1, jugado = 0, objetos = [], textos = [], record = 0, auto = false, audio;
+    fogonazo = 0, dano = 0, espera = 1, jugado = 0, objetos = [], textos = [], record = 0, audio;
 let sitios = [], S = 1, ox = 0, oy = 0;   // escala y desplazamiento de la ilustración
 function crearSitios(n){
   sitios = (ZONAS[n] || []).map(([alto, lado, poli]) => {
@@ -134,7 +128,7 @@ const meta = () => Math.round(NIVELES[nivel].meta*dif().meta);
 const claveRecord = () => CLAVE_RECORD + (dificultad === "normal" ? "" : "_" + dificultad);
 const inicio = () => ({nivel:elegido, vidas:VIDAS, puntos:0});
 let plan = inicio();   // con qué se empieza al pulsar el botón
-try { record = +localStorage.getItem(CLAVE_RECORD) || 0; auto = localStorage.getItem(CLAVE_AUTO) === "1"; } catch(e) {}
+try { record = +localStorage.getItem(CLAVE_RECORD) || 0; } catch(e) {}
 
 function ajustar(){
   const d = devicePixelRatio || 1;
@@ -332,7 +326,6 @@ function hud(){
     g.fillStyle = "#ffd23f"; g.fillRect(12+i*17,H-20,12,9); }
   g.globalAlpha = 1;
   if(recarga > 0) txt("Recargando…", W/2, H*.84, "center");
-  else if(!balas && jugando) txt("¡Sin cartuchos!", W/2, H*.84, "center");
   textos.forEach(m => { const e = 1 + Math.max(0, m.vida-.8)*1.5;
     g.globalAlpha = Math.min(1,m.vida*2); txt(m.s, m.x, m.y, "center", 70*U*e, COLOR.verde); g.globalAlpha = 1; });
   g.strokeStyle = COLOR.verde; g.lineWidth = 2; g.beginPath(); g.arc(raton.x,raton.y,18,0,7);
@@ -457,7 +450,7 @@ function atacar(){
 function mostrarPanel(titulo, texto, boton, verOtra, verMenu){
   $("titulo").textContent = titulo; $("texto").innerHTML = texto; $("jugar").textContent = boton;
   $("otra").hidden = !verOtra;
-  $("opciones").hidden = !verMenu;   // nivel, dificultad y recarga solo en el menú
+  $("opciones").hidden = !verMenu;   // nivel y dificultad solo en el menú
   setTimeout(() => $("panel").style.display = "", 700);
 }
 function superado(){
@@ -472,7 +465,7 @@ function superado(){
 
 // ===== ACCIONES =====
 function premio(v,x,y){ puntos += v; textos.push({s:"+"+v, x:Math.max(80*U,Math.min(W-80*U,x)), y, vida:1.1}); }
-function recargar(){ if(jugando && recarga <= 0 && balas < CARTUCHOS){ recarga = TIEMPO_RECARGA; sonido(180,420,.15,"triangle"); } }
+function recargar(){ recarga = TIEMPO_RECARGA; sonido(180,420,.15,"triangle"); }
 function disparar(){
   if(!jugando || recarga > 0) return;
   if(!balas){ sonido(900,700,.05); return; }
@@ -542,7 +535,7 @@ function actualizar(dt){
   objetos.filter(o => o.p >= 1).forEach(o => { vidas -= o.tipo === "murcielago" ? DANO_MURCIELAGO : 1; dano = 1; romper(); ruido(.6, 900, .9); sonido(120,30,.5,"square",.3); });
   objetos = objetos.filter(o => o.p < 1);
   if(recarga > 0){ recarga -= dt; if(recarga <= 0) balas = CARTUCHOS; }
-  else if(auto && !balas) recargar();
+  else if(!balas) recargar();
   if(vidas <= 0) terminar();
 }
 function empezar(){
@@ -564,13 +557,9 @@ function terminar(victoria){
 // ===== CONTROLES =====
 const apuntar = e => { const r = cv.getBoundingClientRect(); raton.x = e.clientX-r.left; raton.y = e.clientY-r.top; };
 cv.addEventListener("pointermove", apuntar);
-cv.addEventListener("pointerdown", e => { apuntar(e); e.button === 2 ? recargar() : disparar(); });
+cv.addEventListener("pointerdown", e => { apuntar(e); if(e.button !== 2) disparar(); });
 cv.addEventListener("contextmenu", e => e.preventDefault());
-addEventListener("keydown", e => { if(e.key.toLowerCase() === "r") recargar(); });
-const pintarAuto = () => { $("auto").textContent = "Recarga automática: " + (auto ? "sí" : "no");
-  $("recargar").hidden = auto; };   // con recarga automática no hace falta el botón
-$("auto").onclick = () => { auto = !auto; pintarAuto(); try { localStorage.setItem(CLAVE_AUTO, auto ? "1" : "0"); } catch(e) {} };
-$("recargar").onclick = recargar; $("jugar").onclick = empezar;
+$("jugar").onclick = empezar;
 // ===== PANTALLA COMPLETA =====
 // se pide con el primer toque; si el visor la rechaza, se reintenta en el siguiente
 let yaCompleta = false;
@@ -608,7 +597,7 @@ $("otra").onclick = () => {
 };
 let guardada = "normal";
 try { guardada = localStorage.getItem(CLAVE_DIF) || "normal"; } catch(e) {}
-elegir(0, DIFICULTAD[guardada] ? guardada : "normal"); pintarAuto();
+elegir(0, DIFICULTAD[guardada] ? guardada : "normal");
 
 // ===== BUCLE =====
 let antes = performance.now();

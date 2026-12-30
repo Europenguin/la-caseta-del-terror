@@ -15,7 +15,7 @@ Juego arcade de terror en primera persona hecho en HTML5 y JavaScript puro (sin 
 - **3 dificultades:** Fácil, Normal y Difícil (cambian vidas, velocidad, bajas necesarias y la resistencia del jefe).
 - **21 tipos de monstruos** con distinto valor y resistencia: zombi (20), fantasma (30), momia (30), vampiro (50, 2 tiros), hombre lobo (70, 2 tiros), La Muerte (jefe final), etc.
 - **Objetos arrojadizos** (huesos, hachas, calabazas, calaveras, fuego) que se pueden reventar en el aire antes de que te alcancen.
-- **Escopeta de 6 cartuchos** con recarga manual o automática, apuntado suave, retroceso, fogonazo y recarga.
+- **Escopeta de 6 cartuchos** con recarga automática al vaciar el cargador (0,5 s), apuntado suave, retroceso y fogonazo.
 - **Efectos:** lluvia, rayos, niebla, murciélagos, partículas, gritos y sonido procedural con Web Audio.
 - **Récords guardados** en `localStorage` por dificultad.
 - **Pantalla completa** al primer toque y mensaje para girar el móvil en vertical.
@@ -23,12 +23,12 @@ Juego arcade de terror en primera persona hecho en HTML5 y JavaScript puro (sin 
 
 ## Controles
 
-| Acción | Ratón / táctil | Teclado |
-| --- | --- | --- |
-| Apuntar | Mover el puntero o el dedo | — |
-| Disparar | Clic izquierdo / toque | — |
-| Recargar | Clic derecho o botón **Recargar** | `R` |
-| Recarga automática | Botón **Recarga automática** en el menú | — |
+| Acción | Ratón / táctil |
+| --- | --- |
+| Apuntar | Mover el puntero o el dedo |
+| Disparar | Clic izquierdo / toque |
+
+La recarga es siempre automática: al gastar los 6 cartuchos, la escopeta se recarga sola en medio segundo (aparece «Recargando…» en pantalla). No hay recarga manual ni tecla para recargar.
 
 En el menú se elige la fase y la dificultad antes de pulsar **Jugar**.
 
