@@ -100,7 +100,7 @@ const DIFICULTAD = {
   dificil: {nombre:"Difícil", vidas:3, prisa:1.35, meta:1.3, jefe:56}};
 const CLAVE_DIF = "terrorDificultad";
 let VIDAS = 5;
-const CARTUCHOS = 6, TIEMPO_RECARGA = 0.5, VUELO = 2.2, TAM_MONSTRUO = 1.25;
+const CARTUCHOS = 6, TIEMPO_RECARGA = 1, VUELO = 2.2, TAM_MONSTRUO = 1.25;
 const CLAVE_RECORD = "terrorRecord";
 const FX = {estrellas:90, murcielagos:6, rayoMin:6, rayoMax:14, brillo:"rgba(141,255,106,.6)", sangre:"#d1001f",
   ecto:"#8dff6a", chispa:"#ffd23f", polvo:"#8a8f9c", cartucho:"#c8202f", verja:"#0c0914", hierba:"#2f4a33", musgo:"#4f7a3c"};
@@ -286,6 +286,7 @@ function escenario(){
 let apunta = .5;   // puntería suavizada para que el giro no dé saltos
 function escopeta(){
   apunta += (raton.x/W - apunta)*.22;
+  if(recarga > 0) return;   // escopeta escondida mientras recarga
   const n = CORTES_VISTA.filter(c => apunta > c).length, v = VISTAS[n];
   if(!v.img.complete || !v.img.width) return;
   const e = W > H ? H*.32/350 : Math.min(H*.4/350, W*.7/560);
